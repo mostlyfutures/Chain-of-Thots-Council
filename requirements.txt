@@ -1,0 +1,37 @@
+# Core Framework
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+websockets==12.0
+python-multipart==0.0.6
+pydantic==2.5.2
+pydantic-settings==2.1.0
+
+# AutoGPT-style orchestration
+autogpt-forge==0.1.0
+
+# LLM Integrations
+google-generativeai==0.3.2
+ollama==0.1.6
+langchain==0.0.350
+langchain-google-genai==0.0.6
+langchain-community==0.0.10
+
+# Vector Database
+chromadb==0.4.22
+sqlalchemy==2.0.23
+psycopg2-binary==2.9.9
+
+# MCP Server
+mcp==1.0.0
+
+# Code Analysis
+tree-sitter==0.20.4
+gitpython==3.1.40
+watchdog==3.0.0
+
+# Utilities
+python-dotenv==1.0.0
+httpx==0.25.2
+aiofiles==23.2.1
+rich==13.7.0
+tenacity==8.2.3

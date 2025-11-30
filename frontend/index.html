@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chain-of-Thought | Multi-Agent AI System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        code, pre, .mono { font-family: 'JetBrains Mono', monospace; }
+        
+        .thought-card { animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .typing-indicator span {
+            animation: blink 1.4s infinite;
+            animation-fill-mode: both;
+        }
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes blink {
+            0%, 80%, 100% { opacity: 0.3; }
+            40% { opacity: 1; }
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .agent-gemini { border-left-color: #4285f4; }
+        .agent-ollama { border-left-color: #10b981; }
+        .agent-orchestrator { border-left-color: #8b5cf6; }
+        
+        .scrollbar-thin::-webkit-scrollbar { width: 6px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+    </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+    <div id="app" class="flex h-screen">
+        <!-- Sidebar -->
+        <aside class="w-72 bg-gray-900 border-r border-gray-800 flex flex-col">
+            <!-- Logo -->
+            <div class="p-4 border-b border-gray-800">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 gradient-bg rounded-xl flex items-center justify-center">
+                        <i data-lucide="brain" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-semibold text-white">Chain of Thought</h1>
+                        <p class="text-xs text-gray-500">Multi-Agent System</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- New Chat Button -->
+            <div class="p-3">
+                <button onclick="newConversation()" class="w-full py-2.5 px-4 bg-gray-800 hover:bg-gray-700 rounded-lg flex items-center gap-2 transition-colors">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>New Conversation</span>
+                </button>
+            </div>
+            
+            <!-- Conversations List -->
+            <div class="flex-1 overflow-y-auto scrollbar-thin p-3 space-y-1">
+                <div id="conversations-list"></div>
+            </div>
+            
+            <!-- Status Bar -->
+            <div class="p-3 border-t border-gray-800">
+                <div class="flex items-center gap-2 text-xs">
+                    <div id="gemini-status" class="flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-gray-600"></span>
+                        <span class="text-gray-500">Gemini</span>
+                    </div>
+                    <div id="ollama-status" class="flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-gray-600"></span>
+                        <span class="text-gray-500">Ollama</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+        
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col">
+            <!-- Header -->
+            <header class="h-14 border-b border-gray-800 flex items-center justify-between px-6">
+                <div class="flex items-center gap-3">
+                    <h2 id="conversation-title" class="font-medium">New Conversation</h2>
+                    <button onclick="attachCodebase()" class="text-xs px-2.5 py-1 bg-gray-800 hover:bg-gray-700 rounded-md flex items-center gap-1.5 transition-colors">
+                        <i data-lucide="folder-git-2" class="w-3.5 h-3.5"></i>
+                        <span id="codebase-label">Attach Codebase</span>
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="toggleThoughtPanel()" class="p-2 hover:bg-gray-800 rounded-lg transition-colors" title="Toggle Thought Chain">
+                        <i data-lucide="git-branch" class="w-5 h-5"></i>
+                    </button>
+                    <button onclick="showSettings()" class="p-2 hover:bg-gray-800 rounded-lg transition-colors">
+                        <i data-lucide="settings" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </header>
+            
+            <!-- Chat Area -->
+            <div class="flex-1 flex overflow-hidden">
+                <!-- Messages -->
+                <div class="flex-1 flex flex-col">
+                    <div id="messages" class="flex-1 overflow-y-auto scrollbar-thin p-6 space-y-6">
+                        <!-- Welcome Message -->
+                        <div id="welcome" class="flex flex-col items-center justify-center h-full text-center">
+                            <div class="w-16 h-16 gradient-bg rounded-2xl flex items-center justify-center mb-4">
+                                <i data-lucide="sparkles" class="w-8 h-8 text-white"></i>
+                            </div>
+                            <h2 class="text-xl font-semibold mb-2">Chain-of-Thought Assistant</h2>
+                            <p class="text-gray-400 max-w-md mb-6">
+                                Multi-agent system with Gemini for research and Ollama for code execution.
+                                Attach a codebase for context-aware code assistance.
+                            </p>
+                            <div class="grid grid-cols-2 gap-3 text-sm">
+                                <button onclick="sendExample('Explain microservices architecture')" class="px-4 py-2.5 bg-gray-800 hover:bg-gray-700 rounded-lg text-left transition-colors">
+                                    <i data-lucide="book-open" class="w-4 h-4 mb-1 text-blue-400"></i>
+                                    <p class="text-gray-300">Research concepts</p>
+                                </button>
+                                <button onclick="sendExample('Analyze my codebase and suggest improvements')" class="px-4 py-2.5 bg-gray-800 hover:bg-gray-700 rounded-lg text-left transition-colors">
+                                    <i data-lucide="code" class="w-4 h-4 mb-1 text-green-400"></i>
+                                    <p class="text-gray-300">Analyze code</p>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Input Area -->
+                    <div class="p-4 border-t border-gray-800">
+                        <div class="max-w-4xl mx-auto">
+                            <div class="flex gap-3">
+                                <div class="flex-1 relative">
+                                    <textarea 
+                                        id="message-input"
+                                        placeholder="Ask anything... (Shift+Enter for new line)"
+                                        class="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 pr-12 resize-none focus:outline-none focus:border-purple-500 transition-colors"
+                                        rows="1"
+                                        onkeydown="handleKeyDown(event)"
+                                        oninput="autoResize(this)"
+                                    ></textarea>
+                                    <button 
+                                        onclick="sendMessage()"
+                                        id="send-btn"
+                                        class="absolute right-2 bottom-2 p-2 bg-purple-600 hover:bg-purple-500 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        <i data-lucide="send" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Thought Chain Panel -->
+                <aside id="thought-panel" class="w-80 border-l border-gray-800 bg-gray-900/50 overflow-y-auto scrollbar-thin hidden">
+                    <div class="p-4 border-b border-gray-800 sticky top-0 bg-gray-900/95 backdrop-blur">
+                        <h3 class="font-medium flex items-center gap-2">
+                            <i data-lucide="git-branch" class="w-4 h-4 text-purple-400"></i>
+                            Thought Chain
+                        </h3>
+                    </div>
+                    <div id="thoughts" class="p-4 space-y-3"></div>
+                </aside>
+            </div>
+        </main>
+    </div>
+    
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50">
+        <div class="bg-gray-900 rounded-2xl border border-gray-800 w-full max-w-lg p-6">
+            <div class="flex items-center justify-between mb-6">
+                <h3 class="text-lg font-semibold">Settings</h3>
+                <button onclick="hideSettings()" class="p-1 hover:bg-gray-800 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm text-gray-400 mb-2">Backend URL</label>
+                    <input type="text" id="backend-url" value="http://localhost:8000" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 focus:outline-none focus:border-purple-500">
+                </div>
+                <div>
+                    <label class="block text-sm text-gray-400 mb-2">Default Codebase Path</label>
+                    <input type="text" id="default-codebase" placeholder="/path/to/your/project" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 focus:outline-none focus:border-purple-500">
+                </div>
+                <button onclick="saveSettings()" class="w-full py-2.5 bg-purple-600 hover:bg-purple-500 rounded-lg transition-colors">
+                    Save Settings
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // State
+        let state = {
+            conversationId: null,
+            codebasePath: null,
+            conversations: [],
+            ws: null,
+            backendUrl: localStorage.getItem('backendUrl') || 'http://localhost:8000'
+        };
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            checkHealth();
+            loadConversations();
+            connectWebSocket();
+        });
+        
+        // WebSocket Connection
+        function connectWebSocket() {
+            const wsUrl = state.backendUrl.replace('http', 'ws') + '/ws/' + generateId();
+            state.ws = new WebSocket(wsUrl);
+            
+            state.ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleWebSocketMessage(data);
+            };
+            
+            state.ws.onclose = () => {
+                setTimeout(connectWebSocket, 3000);
+            };
+        }
+        
+        function handleWebSocketMessage(data) {
+            if (data.type === 'thought') {
+                addThought(data.thought);
+            } else if (data.type === 'plan') {
+                showPlan(data.plan);
+            } else if (data.type === 'final_response') {
+                addMessage('assistant', data.content);
+                hideTyping();
+            }
+        }
+        
+        // Health Check
+        async function checkHealth() {
+            try {
+                const res = await fetch(`${state.backendUrl}/api/health`);
+                const data = await res.json();
+                
+                updateStatus('gemini-status', data.agents?.gemini);
+                updateStatus('ollama-status', data.agents?.ollama);
+            } catch (e) {
+                updateStatus('gemini-status', false);
+                updateStatus('ollama-status', false);
+            }
+        }
+        
+        function updateStatus(id, isOnline) {
+            const el = document.getElementById(id);
+            const dot = el.querySelector('span:first-child');
+            dot.className = `w-2 h-2 rounded-full ${isOnline ? 'bg-green-500' : 'bg-gray-600'}`;
+        }
+        
+        // Conversations
+        async function loadConversations() {
+            try {
+                const res = await fetch(`${state.backendUrl}/api/conversations`);
+                state.conversations = await res.json();
+                renderConversations();
+            } catch (e) {
+                console.error('Failed to load conversations:', e);
+            }
+        }
+        
+        function renderConversations() {
+            const container = document.getElementById('conversations-list');
+            container.innerHTML = state.conversations.map(conv => `
+                <button 
+                    onclick="loadConversation('${conv.id}')"
+                    class="w-full p-2.5 text-left rounded-lg hover:bg-gray-800 transition-colors ${conv.id === state.conversationId ? 'bg-gray-800' : ''}"
+                >
+                    <p class="text-sm truncate">${escapeHtml(conv.title)}</p>
+                    <p class="text-xs text-gray-500">${formatDate(conv.updated_at)}</p>
+                </button>
+            `).join('');
+        }
+        
+        async function loadConversation(id) {
+            try {
+                const res = await fetch(`${state.backendUrl}/api/conversations/${id}`);
+                const conv = await res.json();
+                
+                state.conversationId = id;
+                state.codebasePath = conv.codebase_path;
+                
+                document.getElementById('conversation-title').textContent = conv.title;
+                document.getElementById('codebase-label').textContent = conv.codebase_path || 'Attach Codebase';
+                
+                renderMessages(conv.messages || []);
+                renderConversations();
+            } catch (e) {
+                console.error('Failed to load conversation:', e);
+            }
+        }
+        
+        function newConversation() {
+            state.conversationId = null;
+            state.codebasePath = null;
+            document.getElementById('conversation-title').textContent = 'New Conversation';
+            document.getElementById('codebase-label').textContent = 'Attach Codebase';
+            document.getElementById('messages').innerHTML = document.getElementById('welcome').outerHTML;
+            document.getElementById('thoughts').innerHTML = '';
+            renderConversations();
+        }
+        
+        // Messages
+        function renderMessages(messages) {
+            const container = document.getElementById('messages');
+            document.getElementById('welcome')?.remove();
+            
+            container.innerHTML = messages.map(msg => createMessageHtml(msg.role, msg.content)).join('');
+            container.scrollTop = container.scrollHeight;
+        }
+        
+        function addMessage(role, content) {
+            const container = document.getElementById('messages');
+            document.getElementById('welcome')?.remove();
+            
+            container.insertAdjacentHTML('beforeend', createMessageHtml(role, content));
+            container.scrollTop = container.scrollHeight;
+        }
+        
+        function createMessageHtml(role, content) {
+            const isUser = role === 'user';
+            return `
+                <div class="flex gap-4 ${isUser ? 'justify-end' : ''}">
+                    ${!isUser ? `<div class="w-8 h-8 rounded-lg bg-purple-600 flex items-center justify-center flex-shrink-0">
+                        <i data-lucide="bot" class="w-5 h-5"></i>
+                    </div>` : ''}
+                    <div class="${isUser ? 'bg-purple-600/20 border border-purple-500/30' : 'bg-gray-800'} rounded-xl px-4 py-3 max-w-2xl">
+                        <div class="prose prose-invert prose-sm">${formatContent(content)}</div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Thoughts
+        function addThought(thought) {
+            const container = document.getElementById('thoughts');
+            const agentClass = `agent-${thought.agent}`;
+            
+            container.insertAdjacentHTML('beforeend', `
+                <div class="thought-card p-3 bg-gray-800/50 rounded-lg border-l-2 ${agentClass}">
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="text-xs font-medium ${getAgentColor(thought.agent)}">${thought.agent}</span>
+                        <span class="text-xs text-gray-500">${thought.type}</span>
+                    </div>
+                    <p class="text-sm text-gray-300">${escapeHtml(thought.content.substring(0, 200))}${thought.content.length > 200 ? '...' : ''}</p>
+                </div>
+            `);
+            
+            container.scrollTop = container.scrollHeight;
+        }
+        
+        function getAgentColor(agent) {
+            const colors = { gemini: 'text-blue-400', ollama: 'text-green-400', orchestrator: 'text-purple-400' };
+            return colors[agent] || 'text-gray-400';
+        }
+        
+        function showPlan(plan) {
+            const container = document.getElementById('thoughts');
+            container.insertAdjacentHTML('beforeend', `
+                <div class="thought-card p-3 bg-purple-900/20 rounded-lg border border-purple-500/30">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i data-lucide="list-checks" class="w-4 h-4 text-purple-400"></i>
+                        <span class="text-sm font-medium">Execution Plan</span>
+                    </div>
+                    <p class="text-sm text-gray-300 mb-2">${escapeHtml(plan.goal)}</p>
+                    <div class="space-y-1">
+                        ${plan.steps.map((step, i) => `
+                            <div class="flex items-center gap-2 text-xs">
+                                <span class="w-5 h-5 rounded bg-gray-700 flex items-center justify-center">${i + 1}</span>
+                                <span class="text-gray-400">${escapeHtml(step.description)}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `);
+            lucide.createIcons();
+        }
+        
+        // Send Message
+        async function sendMessage() {
+            const input = document.getElementById('message-input');
+            const message = input.value.trim();
+            if (!message) return;
+            
+            input.value = '';
+            autoResize(input);
+            
+            addMessage('user', message);
+            showTyping();
+            
+            document.getElementById('thoughts').innerHTML = '';
+            document.getElementById('thought-panel').classList.remove('hidden');
+            
+            if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+                state.ws.send(JSON.stringify({
+                    type: 'chat',
+                    message: message,
+                    conversation_id: state.conversationId,
+                    codebase_path: state.codebasePath
+                }));
+            } else {
+                // Fallback to REST
+                try {
+                    const res = await fetch(`${state.backendUrl}/api/chat`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            message,
+                            conversation_id: state.conversationId,
+                            codebase_path: state.codebasePath
+                        })
+                    });
+                    const data = await res.json();
+                    
+                    if (!state.conversationId) {
+                        state.conversationId = data.conversation_id;
+                        loadConversations();
+                    }
+                    
+                    addMessage('assistant', data.response);
+                } catch (e) {
+                    addMessage('assistant', 'Error: Failed to connect to backend. Make sure the server is running.');
+                }
+                hideTyping();
+            }
+        }
+        
+        function sendExample(text) {
+            document.getElementById('message-input').value = text;
+            sendMessage();
+        }
+        
+        // UI Helpers
+        function showTyping() {
+            const container = document.getElementById('messages');
+            container.insertAdjacentHTML('beforeend', `
+                <div id="typing" class="flex gap-4">
+                    <div class="w-8 h-8 rounded-lg bg-purple-600 flex items-center justify-center flex-shrink-0">
+                        <i data-lucide="bot" class="w-5 h-5"></i>
+                    </div>
+                    <div class="bg-gray-800 rounded-xl px-4 py-3">
+                        <div class="typing-indicator flex gap-1">
+                            <span class="w-2 h-2 bg-gray-400 rounded-full"></span>
+                            <span class="w-2 h-2 bg-gray-400 rounded-full"></span>
+                            <span class="w-2 h-2 bg-gray-400 rounded-full"></span>
+                        </div>
+                    </div>
+                </div>
+            `);
+            lucide.createIcons();
+        }
+        
+        function hideTyping() {
+            document.getElementById('typing')?.remove();
+        }
+        
+        function handleKeyDown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        }
+        
+        function autoResize(el) {
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight, 200) + 'px';
+        }
+        
+        function toggleThoughtPanel() {
+            document.getElementById('thought-panel').classList.toggle('hidden');
+        }
+        
+        function attachCodebase() {
+            const path = prompt('Enter codebase path:', state.codebasePath || '');
+            if (path) {
+                state.codebasePath = path;
+                document.getElementById('codebase-label').textContent = path.split('/').pop() || path;
+            }
+        }
+        
+        function showSettings() {
+            document.getElementById('settings-modal').classList.remove('hidden');
+            document.getElementById('settings-modal').classList.add('flex');
+            document.getElementById('backend-url').value = state.backendUrl;
+            document.getElementById('default-codebase').value = state.codebasePath || '';
+        }
+        
+        function hideSettings() {
+            document.getElementById('settings-modal').classList.add('hidden');
+            document.getElementById('settings-modal').classList.remove('flex');
+        }
+        
+        function saveSettings() {
+            state.backendUrl = document.getElementById('backend-url').value;
+            state.codebasePath = document.getElementById('default-codebase').value || null;
+            localStorage.setItem('backendUrl', state.backendUrl);
+            
+            hideSettings();
+            checkHealth();
+            connectWebSocket();
+        }
+        
+        // Utilities
+        function generateId() {
+            return Math.random().toString(36).substring(2, 15);
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        function formatContent(content) {
+            // Basic markdown-like formatting
+            return escapeHtml(content)
+                .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre class="bg-gray-900 p-3 rounded-lg overflow-x-auto"><code>$2</code></pre>')
+                .replace(/`([^`]+)`/g, '<code class="bg-gray-900 px-1 rounded">$1</code>')
+                .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n/g, '<br>');
+        }
+        
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            const now = new Date();
+            const diff = now - date;
+            
+            if (diff < 60000) return 'Just now';
+            if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
+            if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
+            return date.toLocaleDateString();
+        }
+    </script>
+</body>
+</html>

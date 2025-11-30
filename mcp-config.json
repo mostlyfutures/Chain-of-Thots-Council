@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "chain-of-thought": {
+      "command": "python",
+      "args": ["mcp_server.py"],
+      "cwd": "/Users/gdove/Desktop/loop",
+      "env": {
+        "PYTHONPATH": "/Users/gdove/Desktop/loop"
+      }
+    }
+  }
+}
