@@ -1,6 +1,9 @@
 # Chain-of-Thought Multi-Agent System
 
-A web-based chain-of-thought interface powered by AutoGPT-style orchestration, combining **Gemini** for research and **Ollama** for code execution with exclusive codebase context.
+A web-based chain-of-thought interface powered by AutoGPT-style orchestration. The **AI Council** combines:
+- **Gemini** for research and synthesis
+- **Ollama** for code execution with exclusive codebase context  
+- **Grok** for deep reasoning and critical analysis
 
 ## 🏗️ Architecture
 
@@ -19,17 +22,17 @@ A web-based chain-of-thought interface powered by AutoGPT-style orchestration, c
 │  ┌──────────────────────────────────────────────────────────┐  │
 │  │                  Agent Orchestrator                       │  │
 │  │           (AutoGPT-style task planning)                   │  │
-│  └────────────────┬────────────────┬────────────────────────┘  │
-│                   │                │                            │
-│    ┌──────────────▼──────┐   ┌─────▼─────────────────────┐     │
-│    │   Gemini Agent      │   │     Ollama Agent          │     │
-│    │   (Research)        │   │     (Code Execution)      │     │
-│    │                     │   │                           │     │
-│    │ • Web search        │   │ • Codebase analysis      │     │
-│    │ • Task planning     │   │ • Code generation        │     │
-│    │ • Synthesis         │   │ • Code execution         │     │
-│    │ • NO codebase access│   │ • EXCLUSIVE codebase     │     │
-│    └─────────────────────┘   └───────────────────────────┘     │
+│  └──────────┬─────────────────┬─────────────────┬───────────┘  │
+│             │                 │                 │               │
+│  ┌──────────▼──────┐  ┌───────▼───────┐  ┌──────▼──────────┐   │
+│  │  Gemini Agent   │  │  Grok Agent   │  │  Ollama Agent   │   │
+│  │  (Research)     │  │  (Reasoning)  │  │  (Code)         │   │
+│  │                 │  │               │  │                 │   │
+│  │ • Web search    │  │ • Critical    │  │ • Codebase      │   │
+│  │ • Task planning │  │   analysis    │  │   analysis      │   │
+│  │ • Synthesis     │  │ • Plan eval   │  │ • Code gen      │   │
+│  │ • NO codebase   │  │ • 2nd opinion │  │ • EXCLUSIVE     │   │
+│  └─────────────────┘  └───────────────┘  └─────────────────┘   │
 │                                                                 │
 │  ┌──────────────────────────────────────────────────────────┐  │
 │  │              ChromaDB Vector Store                        │  │
@@ -58,6 +61,9 @@ cp .env.example .env
 
 **Required:**
 - `GEMINI_API_KEY`: Get from [Google AI Studio](https://makersuite.google.com/app/apikey)
+
+**Optional (Enhanced Reasoning):**
+- `GROK_API_KEY`: Get from [xAI](https://x.ai)
 
 **For Code Execution:**
 - Install [Ollama](https://ollama.ai)

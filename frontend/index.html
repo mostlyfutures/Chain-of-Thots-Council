@@ -34,6 +34,7 @@
         
         .agent-gemini { border-left-color: #4285f4; }
         .agent-ollama { border-left-color: #10b981; }
+        .agent-grok { border-left-color: #ef4444; }
         .agent-orchestrator { border-left-color: #8b5cf6; }
         
         .scrollbar-thin::-webkit-scrollbar { width: 6px; }
@@ -82,6 +83,10 @@
                         <span class="w-2 h-2 rounded-full bg-gray-600"></span>
                         <span class="text-gray-500">Ollama</span>
                     </div>
+                    <div id="grok-status" class="flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-gray-600"></span>
+                        <span class="text-gray-500">Grok</span>
+                    </div>
                 </div>
             </div>
         </aside>
@@ -119,7 +124,7 @@
                             </div>
                             <h2 class="text-xl font-semibold mb-2">Chain-of-Thought Assistant</h2>
                             <p class="text-gray-400 max-w-md mb-6">
-                                Multi-agent system with Gemini for research and Ollama for code execution.
+                                AI Council: Gemini (research), Ollama (code), and Grok (reasoning).
                                 Attach a codebase for context-aware code assistance.
                             </p>
                             <div class="grid grid-cols-2 gap-3 text-sm">
@@ -252,9 +257,11 @@
                 
                 updateStatus('gemini-status', data.agents?.gemini);
                 updateStatus('ollama-status', data.agents?.ollama);
+                updateStatus('grok-status', data.agents?.grok);
             } catch (e) {
                 updateStatus('gemini-status', false);
                 updateStatus('ollama-status', false);
+                updateStatus('grok-status', false);
             }
         }
         
@@ -366,7 +373,7 @@
         }
         
         function getAgentColor(agent) {
-            const colors = { gemini: 'text-blue-400', ollama: 'text-green-400', orchestrator: 'text-purple-400' };
+            const colors = { gemini: 'text-blue-400', ollama: 'text-green-400', grok: 'text-red-400', orchestrator: 'text-purple-400' };
             return colors[agent] || 'text-gray-400';
         }
         

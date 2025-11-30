@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     gemini_api_key: str = Field(default="", env="GEMINI_API_KEY")
     gemini_model: str = Field(default="gemini-pro", env="GEMINI_MODEL")
     
+    # Grok Configuration (xAI)
+    grok_api_key: str = Field(default="", env="GROK_API_KEY")
+    grok_model: str = Field(default="grok-beta", env="GROK_MODEL")
+    
     # Ollama Configuration
     ollama_host: str = Field(default="http://localhost:11434", env="OLLAMA_HOST")
     ollama_model: str = Field(default="codellama:13b", env="OLLAMA_MODEL")

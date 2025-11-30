@@ -1,6 +1,6 @@
 """
 AutoGPT-style Agent Orchestrator
-Coordinates between Gemini (research) and Ollama (code execution) agents.
+Coordinates the AI Council: Gemini (research), Ollama (code), and Grok (reasoning).
 """
 import asyncio
 import json
@@ -12,15 +12,18 @@ from enum import Enum
 
 from .gemini_research import GeminiResearchAgent
 from .ollama_code import OllamaCodeAgent
+from .grok_reasoning import GrokReasoningAgent
 
 
 class ThoughtType(str, Enum):
     """Types of thoughts in the chain."""
     PLANNING = "planning"
     RESEARCH = "research"
+    REASONING = "reasoning"
     CODE_ANALYSIS = "code_analysis"
     CODE_EXECUTION = "code_execution"
     SYNTHESIS = "synthesis"
+    CRITICAL_ANALYSIS = "critical_analysis"
     REFLECTION = "reflection"
     CONCLUSION = "conclusion"
 
@@ -65,25 +68,35 @@ class TaskPlan:
 
 class AgentOrchestrator:
     """
-    AutoGPT-style orchestrator that coordinates multi-agent workflows.
+    AutoGPT-style orchestrator that coordinates the AI Council.
+    
+    The Council:
+    - Gemini: Research, synthesis, and information gathering
+    - Ollama: Code execution with EXCLUSIVE codebase context
+    - Grok: Deep reasoning, critical analysis, devil's advocate
     
     Workflow:
     1. Receive user message
     2. Plan tasks using Gemini
-    3. For research tasks → Gemini agent
-    4. For code tasks → Ollama agent (with codebase context)
-    5. Synthesize results
-    6. Store in vector DB
+    3. Grok evaluates the plan
+    4. For research tasks → Gemini agent
+    5. For reasoning tasks → Grok agent
+    6. For code tasks → Ollama agent (with codebase context)
+    7. Synthesize results (Gemini)
+    8. Critical analysis (Grok)
+    9. Store in vector DB
     """
     
     def __init__(
         self,
         gemini_agent: GeminiResearchAgent,
         ollama_agent: OllamaCodeAgent,
+        grok_agent: GrokReasoningAgent,
         conversation_manager
     ):
         self.gemini = gemini_agent
         self.ollama = ollama_agent
+        self.grok = grok_agent
         self.conversations = conversation_manager
         
     async def process(
@@ -147,6 +160,24 @@ class AgentOrchestrator:
             "plan": plan.to_dict()
         }
         
+        # Step 1.5: Grok evaluates the plan
+        if self.grok.is_available():
+            yield self._emit_thought(
+                ThoughtType.REASONING,
+                "grok",
+                "Evaluating execution plan..."
+            )
+            
+            plan_evaluation = await self.grok.evaluate_plan(plan.to_dict())
+            yield self._emit_thought(
+                ThoughtType.REASONING,
+                "grok",
+                f"Plan evaluation: Score {plan_evaluation.get('overall_score', 'N/A')}/10. "
+                f"Risks: {', '.join(plan_evaluation.get('risks', ['None identified']))}. "
+                f"Recommendations: {', '.join(plan_evaluation.get('recommendations', ['Proceed as planned']))}",
+                metadata={"evaluation": plan_evaluation}
+            )
+        
         # Step 2: Execute plan steps
         results = []
         for i, step in enumerate(plan.steps):
@@ -174,6 +205,27 @@ class AgentOrchestrator:
                     metadata={"step": i, "step_type": "research"}
                 )
                 results.append({"type": "research", "content": research_result})
+            
+            elif step_type == "reasoning":
+                # Reasoning step - use Grok
+                yield self._emit_thought(
+                    ThoughtType.REASONING,
+                    "grok",
+                    f"Reasoning: {step_description}"
+                )
+                
+                reasoning_result = await self.grok.reason(
+                    query=step_description,
+                    context=self._format_context(history, results)
+                )
+                
+                yield self._emit_thought(
+                    ThoughtType.REASONING,
+                    "grok",
+                    reasoning_result,
+                    metadata={"step": i, "step_type": "reasoning"}
+                )
+                results.append({"type": "reasoning", "content": reasoning_result})
                 
             elif step_type in ["code_analysis", "code_generation", "code_execution"]:
                 # Code step - use Ollama with codebase context
@@ -227,7 +279,28 @@ class AgentOrchestrator:
         
         final_response = await self._synthesize(message, results, plan)
         
-        # Step 4: Reflection
+        # Step 4: Grok's Critical Analysis
+        grok_critique = None
+        if self.grok.is_available():
+            yield self._emit_thought(
+                ThoughtType.CRITICAL_ANALYSIS,
+                "grok",
+                "Providing critical analysis of the response..."
+            )
+            
+            grok_critique = await self.grok.second_opinion(
+                question=message,
+                first_answer=final_response
+            )
+            
+            yield self._emit_thought(
+                ThoughtType.CRITICAL_ANALYSIS,
+                "grok",
+                grok_critique,
+                metadata={"analysis_type": "second_opinion"}
+            )
+        
+        # Step 5: Reflection
         yield self._emit_thought(
             ThoughtType.REFLECTION,
             "orchestrator",
@@ -235,6 +308,8 @@ class AgentOrchestrator:
         )
         
         reflection = await self._reflect(message, final_response, results)
+        if grok_critique:
+            reflection["grok_critique"] = grok_critique
         
         # Step 5: Store in vector DB
         await self.conversations.add_message(
@@ -270,8 +345,9 @@ class AgentOrchestrator:
         planning_prompt = f"""
 You are a task planner. Analyze the user's request and create a step-by-step plan.
 For each step, specify:
-- type: "research" for information gathering, "code_analysis" for code review, 
-        "code_generation" for writing code, "code_execution" for running code
+- type: "research" for information gathering, "reasoning" for deep analysis,
+        "code_analysis" for code review, "code_generation" for writing code, 
+        "code_execution" for running code
 - description: what needs to be done
 
 User request: {message}
@@ -280,7 +356,7 @@ Respond in JSON format:
 {{
     "goal": "main objective",
     "steps": [
-        {{"type": "research|code_analysis|code_generation|code_execution", "description": "step description"}}
+        {{"type": "research|reasoning|code_analysis|code_generation|code_execution", "description": "step description"}}
     ]
 }}
 """

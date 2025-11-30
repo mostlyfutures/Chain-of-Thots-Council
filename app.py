@@ -1,6 +1,6 @@
 """
 Chain-of-Thought Web UI - Main Application
-Multi-agent system with Gemini research + Ollama code execution
+Multi-agent AI Council: Gemini (research) + Ollama (code) + Grok (reasoning)
 """
 import asyncio
 import json
@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from agents.orchestrator import AgentOrchestrator
 from agents.gemini_research import GeminiResearchAgent
 from agents.ollama_code import OllamaCodeAgent
+from agents.grok_reasoning import GrokReasoningAgent
 from storage.vector_store import VectorStore
 from storage.conversation import ConversationManager
 from config import settings
@@ -31,14 +32,16 @@ async def lifespan(app: FastAPI):
     app.state.conversation_manager = ConversationManager(app.state.vector_store)
     app.state.gemini_agent = GeminiResearchAgent()
     app.state.ollama_agent = OllamaCodeAgent()
+    app.state.grok_agent = GrokReasoningAgent()
     app.state.orchestrator = AgentOrchestrator(
         gemini_agent=app.state.gemini_agent,
         ollama_agent=app.state.ollama_agent,
+        grok_agent=app.state.grok_agent,
         conversation_manager=app.state.conversation_manager
     )
     app.state.active_connections: dict[str, WebSocket] = {}
     
-    print("🚀 Chain-of-Thought System Initialized")
+    print("🚀 Chain-of-Thought Council Initialized (Gemini + Ollama + Grok)")
     yield
     
     # Cleanup
@@ -47,7 +50,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Chain-of-Thought Agent System",
-    description="AutoGPT-style orchestration with Gemini research and Ollama code execution",
+    description="AutoGPT-style AI Council with Gemini (research), Ollama (code), and Grok (reasoning)",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -101,7 +104,8 @@ async def health_check():
         "timestamp": datetime.utcnow().isoformat(),
         "agents": {
             "gemini": app.state.gemini_agent.is_available(),
-            "ollama": app.state.ollama_agent.is_available()
+            "ollama": app.state.ollama_agent.is_available(),
+            "grok": app.state.grok_agent.is_available()
         }
     }
 
